@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>저출산 현황 인터랙티브 대시보드</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 500px;
+                max-height: 60vh;
+            }
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .tab-btn.active {
+            border-bottom-color: #2563eb; /* blue-600 */
+            color: #1d4ed8; /* blue-800 */
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800">
+
+    <!-- Chosen Palette: Calm Neutrals -->
+    <!-- Application Structure Plan: 탭 기반의 SPA(Single Page Application) 구조를 선택했습니다. 사용자가 '종합 현황', '합계출산율', '주택 가격', '어린이집 현황' 4개의 명확한 주제로 정보를 분리하여 탐색할 수 있게 합니다. 이는 PPT 제작이라는 사용자의 목표에 맞춰, 각 슬라이드 주제별로 데이터를 쉽게 필터링하고 이해할 수 있도록 돕습니다. 각 탭은 개요 설명, 핵심 지표(KPI), 그리고 상호작용 가능한 차트로 구성되어, 사용자가 능동적으로 데이터를 탐색하며 인사이트를 얻을 수 있도록 설계했습니다. -->
+    <!-- Visualization & Content Choices:
+        - [종합] 4개의 KPI 카드 (HTML/Tailwind): 최신 핵심 지표(TFR, 주택가, 보육)를 한눈에 파악.
+        - [합계출산율] TFR 추이 (Line Chart, Chart.js): '전국'과 '서울'의 장기적 감소 추세를 시각화. / 지역별 TFR (Bar Chart, Chart.js): 2024년 기준 지역별 편차를 명확히 비교.
+        - [주택 가격] 아파트 가격 추이 (Line Chart, Chart.js): '전국', '수도권', '서울'의 가격 변화를 비교하여 주거 부담의 심각성을 시각화.
+        - [어린이집 현황] 어린이집 충족률 (Line Chart, Chart.js): '현원/정원'을 계산하여 저출산의 결과(보육 수요 감소)를 시계열로 표시.
+        - 모든 차트는 사용자의 클릭/선택에 따라 동적으로 업데이트되어 능동적인 데이터 탐색을 지원합니다.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <div class="container mx-auto p-4 sm:p-6 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-blue-900">대한민국 저출산 현황 대시보드</h1>
+            <p class="text-lg text-gray-600 mt-2">합계출산율, 주택 가격, 보육 데이터를 중심으로</p>
+        </header>
+
+        <nav class="flex justify-center border-b-2 border-gray-200 mb-6 space-x-4 sm:space-x-8">
+            <button class="tab-btn text-lg py-3 px-2 sm:px-4 border-b-4 border-transparent text-gray-500 hover:text-blue-600" data-tab="overview">종합 현황</button>
+            <button class="tab-btn text-lg py-3 px-2 sm:px-4 border-b-4 border-transparent text-gray-500 hover:text-blue-600" data-tab="tfr">합계출산율</button>
+            <button class="tab-btn text-lg py-3 px-2 sm:px-4 border-b-4 border-transparent text-gray-500 hover:text-blue-600" data-tab="housing">주택 가격</button>
+            <button class="tab-btn text-lg py-3 px-2 sm:px-4 border-b-4 border-transparent text-gray-500 hover:text-blue-600" data-tab="daycare">어린이집 현황</button>
+        </nav>
+
+        <main>
+            <div id="overview" class="tab-content p-4">
+                <p class="text-center text-gray-700 mb-8 max-w-3xl mx-auto">
+                    본 섹션은 대한민국의 저출산 문제와 관련된 핵심 지표들을 요약하여 보여줍니다. 가장 최신의 합계출산율, 아파트 평균 매매가, 그리고 어린이집 충족률 현황을 통해 문제의 심각성을 한눈에 파악할 수 있습니다.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+                    <div class="bg-white p-6 rounded-xl shadow-md flex flex-col justify-between">
+                        <h3 class="text-lg font-semibold text-gray-500 mb-2">전국 합계출산율 (2024년)</h3>
+                        <p id="kpi-tfr-national" class="text-4xl font-bold text-red-600">0.748</p>
+                        <p class="text-sm text-gray-500 mt-2">여성 1명이 평생 낳을 것으로 예상되는 평균 출생아 수</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md flex flex-col justify-between">
+                        <h3 class="text-lg font-semibold text-gray-500 mb-2">서울 합계출산율 (2024년)</h3>
+                        <p id="kpi-tfr-seoul" class="text-4xl font-bold text-red-600">0.573</p>
+                        <p class="text-sm text-gray-500 mt-2">전국 최저 수준으로, 수도권의 심각성을 보여줍니다.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md flex flex-col justify-between">
+                        <h3 class="text-lg font-semibold text-gray-500 mb-2">전국 아파트 평균 매매가</h3>
+                        <p id="kpi-housing-national" class="text-4xl font-bold text-blue-700">4억 8,580만</p>
+                        <p class="text-sm text-gray-500 mt-2">(2025년 9월 기준, 단위: 원)</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md flex flex-col justify-between">
+                        <h3 class="text-lg font-semibold text-gray-500 mb-2">서울 어린이집 충족률 (2024년)</h3>
+                        <p id="kpi-daycare-seoul" class="text-4xl font-bold text-green-700">71.3%</p>
+                        <p class="text-sm text-gray-500 mt-2">정원 대비 현원 비율. 저출산으로 인한 수요 감소 추세 반영.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tfr" class="tab-content p-4">
+                <p class="text-center text-gray-700 mb-8 max-w-3xl mx-auto">
+                    합계출산율(TFR)은 저출산 현상을 보여주는 가장 대표적인 지표입니다. 여기서는 시간의 흐름에 따른 출산율의 변화와 지역별 출산율 차이를 시각화하여 보여줍니다.
+                </p>
+                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-md mb-6">
+                    <h3 class="text-xl font-semibold text-center mb-4">주요 지역 합계출산율 추이 (2000-2024)</h3>
+                    <div class="chart-container">
+                        <canvas id="tfrTrendChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-md">
+                    <h3 class="text-xl font-semibold text-center mb-4">주요 시도별 합계출산율 (2024년)</h3>
+                    <div class="chart-container">
+                        <canvas id="tfrRegionalChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div id="housing" class="tab-content p-4">
+                <p class="text-center text-gray-700 mb-8 max-w-3xl mx-auto">
+                    높은 주거 비용은 결혼과 출산을 망설이게 하는 주요 경제적 요인 중 하나입니다. 이 섹션에서는 전국, 수도권, 서울의 아파트 평균 매매 가격 추이를 비교하여 주거 부담의 정도를 보여줍니다.
+                </p>
+                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-md">
+                    <h3 class="text-xl font-semibold text-center mb-4">지역별 아파트 평균 매매 가격 추이</h3>
+                    <div class="chart-container">
+                        <canvas id="housingTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div id="daycare" class="tab-content p-4">
+                <p class="text-center text-gray-700 mb-8 max-w-3xl mx-auto">
+                    저출산 현상은 보육 서비스 수요에도 직접적인 영향을 미칩니다. 여기서는 어린이집의 정원 대비 현원 비율(충족률)의 변화를 보여줍니다. 충족률의 하락은 저출산으로 인해 보육 시설을 이용하는 아동 수가 감소하고 있음을 의미합니다.
+                </p>
+                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-md">
+                    <h3 class="text-xl font-semibold text-center mb-4">주요 지역 어린이집 충족률 추이 (현원/정원)</h3>
+                    <div class="chart-container">
+                        <canvas id="daycareTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="text-center text-gray-500 mt-12">
+            <p>데이터 출처: 통계청, 한국사회보장정보원, KB부동산 (제공된 CSV 파일 기반)</p>
+            <p>본 대시보드는 제공된 데이터를 기반으로 제작된 시각화 자료입니다.</p>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabs = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            let charts = {};
+
+            function showTab(tabId) {
+                tabContents.forEach(content => {
+                    content.classList.remove('active');
+                });
+                tabs.forEach(tab => {
+                    tab.classList.remove('active');
+                });
+
+                document.getElementById(tabId).classList.add('active');
+                document.querySelector(`.tab-btn[data-tab="${tabId}"]`).classList.add('active');
+
+                destroyCharts();
+
+                if (tabId === 'overview') {
+                    setupOverviewTab();
+                } else if (tabId === 'tfr') {
+                    setupTfrTab();
+                } else if (tabId === 'housing') {
+                    setupHousingTab();
+                } else if (tabId === 'daycare') {
+                    setupDaycareTab();
+                }
+            }
+
+            function destroyCharts() {
+                Object.values(charts).forEach(chart => {
+                    if (chart) chart.destroy();
+                });
+                charts = {};
+            }
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    showTab(tab.dataset.tab);
+                });
+            });
+
+            const tfrRawData = {
+                labels: ["2000", "2001", "2002", "2003", "2004", "2005", "2006", "2007", "2008", "2009", "2010", "2011", "2012", "2013", "2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024"],
+                "전국": [1.48, 1.309, 1.178, 1.191, 1.164, 1.085, 1.132, 1.259, 1.192, 1.149, 1.226, 1.244, 1.297, 1.187, 1.205, 1.239, 1.172, 1.052, 0.977, 0.918, 0.837, 0.808, 0.778, 0.721, 0.748],
+                "서울특별시": [1.275, 1.111, 1.006, 1.014, 1.015, 0.941, 0.973, 1.063, 1.011, 0.98, 1.041, 1.059, 1.096, 0.989, 1.005, 1.026, 0.963, 0.842, 0.761, 0.716, 0.635, 0.627, 0.592, 0.552, 0.573],
+                "부산광역시": [1.365, 1.178, 1.066, 1.067, 1.033, 0.945, 0.984, 1.088, 1.013, 0.98, 1.044, 1.076, 1.141, 1.046, 1.084, 1.141, 1.096, 0.975, 0.898, 0.85, 0.747, 0.729, 0.72, 0.672, 0.692],
+                "대구광역시": [1.516, 1.328, 1.217, 1.227, 1.189, 1.109, 1.159, 1.28, 1.218, 1.15, 1.202, 1.22, 1.27, 1.168, 1.17, 1.195, 1.157, 1.036, 0.96, 0.887, 0.796, 0.776, 0.756, 0.7, 0.72],
+                "인천광역시": [1.528, 1.341, 1.201, 1.221, 1.195, 1.115, 1.17, 1.309, 1.237, 1.197, 1.282, 1.314, 1.378, 1.265, 1.26, 1.269, 1.198, 1.034, 0.966, 0.936, 0.835, 0.819, 0.796, 0.735, 0.76],
+                "광주광역시": [1.637, 1.458, 1.332, 1.353, 1.32, 1.235, 1.278, 1.417, 1.32, 1.285, 1.366, 1.396, 1.464, 1.367, 1.393, 1.467, 1.424, 1.236, 1.139, 1.042, 0.95, 0.902, 0.876, 0.822, 0.844],
+                "대전광역시": [1.558, 1.38, 1.258, 1.276, 1.25, 1.175, 1.23, 1.367, 1.28, 1.271, 1.357, 1.39, 1.455, 1.326, 1.341, 1.356, 1.271, 1.111, 1.02, 0.948, 0.877, 0.883, 0.84, 0.809, 0.823],
+                "울산광역시": [1.624, 1.432, 1.303, 1.339, 1.304, 1.218, 1.29, 1.44, 1.343, 1.306, 1.392, 1.411, 1.456, 1.349, 1.397, 1.436, 1.365, 1.233, 1.11, 1.077, 0.978, 0.941, 0.946, 0.895, 0.916],
+                "세종특별자치시": [null, null, null, null, null, null, null, null, null, null, null, null, 1.849, 1.549, 1.56, 1.89, 1.815, 1.67, 1.565, 1.47, 1.217, 1.149, 1.117, 1.096, 1.121],
+                "경기도": [1.545, 1.363, 1.216, 1.242, 1.226, 1.15, 1.212, 1.347, 1.283, 1.248, 1.32, 1.344, 1.39, 1.27, 1.27, 1.3, 1.224, 1.084, 0.999, 0.943, 0.88, 0.854, 0.835, 0.784, 0.803]
+            };
+            
+            const housingRawData = {
+                labels: ["2024년 12월", "2025년 1월", "2025년 2월", "2025년 3월", "2025년 4월", "2025년 5월", "2025년 6월", "2025년 7월", "2025년 8월", "2025년 9월"],
+                "전국": [464370, 464107, 464641, 467110, 473012, 474595, 479135, 482572, 484037, 485802],
+                "수도권": [695663, 695608, 697106, 702761, 708755, 712432, 722201, 729552, 732584, 736209],
+                "지방권": [254717, 254265, 253925, 253322, 259020, 258611, 258079, 257766, 257529, 257530],
+                "서울특별시": [1160350, 1161176, 1163471, 1171954, 1178125, 1183377, 1198528, 1209320, 1214002, 1219213]
+            };
+
+            const daycareRawData = {
+                labels: ["2010", "2011", "2012", "2013", "2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024"],
+                "서울": {
+                    "정원": [236339, 243440, 261870, 270458, 275464, 274132, 270231, 268100, 263157, 254538, 242784, 227652, 212353, 196555, 182743],
+                    "현원": [206581, 214863, 239335, 242648, 243432, 238103, 236550, 234867, 226959, 217430, 191632, 169992, 153093, 137887, 130382]
+                },
+                "강원": {
+                    "정원": [51927, 53498, 56259, 56846, 56446, 55718, 54408, 53468, 51285, 49912, 48591, 47021, 45475, 42858, 41213],
+                    "현원": [41292, 42996, 46007, 45113, 44280, 42238, 41743, 41020, 39337, 37902, 35406, 34622, 32680, 30217, 28058]
+                }
+            };
+
+            function getDaycareFillRate(regionData) {
+                return regionData["정원"].map((capacity, i) => {
+                    const enrollment = regionData["현원"][i];
+                    return capacity > 0 ? (enrollment / capacity * 100) : 0;
+                });
+            }
+
+            function setupOverviewTab() {
+                document.getElementById('kpi-tfr-national').textContent = tfrRawData["전국"].slice(-1)[0];
+                document.getElementById('kpi-tfr-seoul').textContent = tfrRawData["서울특별시"].slice(-1)[0];
+                
+                const latestPrice = housingRawData["전국"].slice(-1)[0];
+                document.getElementById('kpi-housing-national').textContent = `${(latestPrice / 1000).toLocaleString('ko-KR', { maximumFractionDigits: 0 })}억 ${((latestPrice % 1000) * 10000).toLocaleString('ko-KR')}만`;
+                
+                const seoulFillRate = getDaycareFillRate(daycareRawData["서울"]);
+                document.getElementById('kpi-daycare-seoul').textContent = `${seoulFillRate.slice(-1)[0].toFixed(1)}%`;
+            }
+
+            function setupTfrTab() {
+                charts.tfrTrend = new Chart(document.getElementById('tfrTrendChart'), {
+                    type: 'line',
+                    data: {
+                        labels: tfrRawData.labels,
+                        datasets: [
+                            {
+                                label: '전국',
+                                data: tfrRawData["전국"],
+                                borderColor: '#2563eb',
+                                backgroundColor: '#2563eb33',
+                                tension: 0.1,
+                                fill: false,
+                                spanGaps: true
+                            },
+                            {
+                                label: '서울특별시',
+                                data: tfrRawData["서울특별시"],
+                                borderColor: '#dc2626',
+                                backgroundColor: '#dc262633',
+                                tension: 0.1,
+                                fill: false,
+                                spanGaps: true
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                title: { display: true, text: '합계출산율 (명)' }
+                            }
+                        },
+                        plugins: {
+                            tooltip: { mode: 'index', intersect: false },
+                            legend: { position: 'top' }
+                        }
+                    }
+                });
+
+                const regions2024 = ["서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "경기도"];
+                const data2024 = regions2024.map(region => tfrRawData[region].slice(-1)[0]);
+                charts.tfrRegional = new Chart(document.getElementById('tfrRegionalChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: regions2024,
+                        datasets: [{
+                            label: '2024년 합계출산율',
+                            data: data2024,
+                            backgroundColor: [
+                                '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#8b5cf6'
+                            ],
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: 'y',
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                title: { display: true, text: '합계출산율 (명)' }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+            }
+
+            function setupHousingTab() {
+                charts.housingTrend = new Chart(document.getElementById('housingTrendChart'), {
+                    type: 'line',
+                    data: {
+                        labels: housingRawData.labels,
+                        datasets: [
+                            {
+                                label: '전국',
+                                data: housingRawData["전국"],
+                                borderColor: '#2563eb',
+                                tension: 0.1,
+                                fill: false
+                            },
+                            {
+                                label: '수도권',
+                                data: housingRawData["수도권"],
+                                borderColor: '#16a34a',
+                                tension: 0.1,
+                                fill: false
+                            },
+                            {
+                                label: '서울특별시',
+                                data: housingRawData["서울특별시"],
+                                borderColor: '#dc2626',
+                                tension: 0.1,
+                                fill: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                title: { display: true, text: '평균 매매 가격 (천원)' },
+                                ticks: {
+                                    callback: function(value, index, ticks) {
+                                        return (value / 10000).toLocaleString('ko-KR') + '억';
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            tooltip: { 
+                                mode: 'index', 
+                                intersect: false,
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.dataset.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed.y !== null) {
+                                            label += (context.parsed.y / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '억 원';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            },
+                            legend: { position: 'top' }
+                        }
+                    }
+                });
+            }
+
+            function setupDaycareTab() {
+                charts.daycareTrend = new Chart(document.getElementById('daycareTrendChart'), {
+                    type: 'line',
+                    data: {
+                        labels: daycareRawData.labels,
+                        datasets: [
+                            {
+                                label: '서울 충족률 (%)',
+                                data: getDaycareFillRate(daycareRawData["서울"]),
+                                borderColor: '#dc2626',
+                                tension: 0.1,
+                                fill: false
+                            },
+                            {
+                                label: '강원 충족률 (%)',
+                                data: getDaycareFillRate(daycareRawData["강원"]),
+                                borderColor: '#059669',
+                                tension: 0.1,
+                                fill: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                title: { display: true, text: '충족률 (%)' },
+                                max: 100
+                            }
+                        },
+                        plugins: {
+                            tooltip: { 
+                                mode: 'index', 
+                                intersect: false,
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.dataset.label || '';
+                                        if (context.parsed.y !== null) {
+                                            label += ': ' + context.parsed.y.toFixed(1) + '%';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            },
+                            legend: { position: 'top' }
+                        }
+                    }
+                });
+            }
+
+            showTab('overview');
+        });
+    </script>
+</body>
+</html>
